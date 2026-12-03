@@ -1,0 +1,688 @@
+/* Call Me Manny: the fan page. Tokens first, then the flight, then the fallback.
+   The engine's own selectors ([data-sc-*], .sc-world*) are left alone. */
+
+@font-face { font-family: "Anton"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("../fonts/anton-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("../fonts/inter-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 600; font-display: swap;
+  src: url("../fonts/inter-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 800; font-display: swap;
+  src: url("../fonts/inter-latin-800-normal.woff2") format("woff2"); }
+
+:root {
+  --sc-canvas: #07070A;
+  --sc-surface: #121218;
+  --sc-ink: #FFF8EC;
+  --sc-ink-soft: #B9B2A6;
+  --sc-accent: #FCD116;
+  --sc-accent-ink: #07070A;
+  --cm-green: #00A86B;
+  --cm-red: #E8202E;
+  --sc-font-display: "Anton", "Impact", sans-serif;
+  --sc-font-text: "Inter", system-ui, sans-serif;
+  --sc-shadow-color: 240 18% 3%;
+  --sc-r: 6px;                       /* the one radius on this page */
+  /* The crowd plane. Its SVG is 10:1 drawn with `slice`, so past a 10:1 box
+     the scale follows the width and the heads would rise out of the top: the
+     box grows with the width instead (10vw), up to 22vh on ultrawides. */
+  --crowd-h: max(16vh, min(10vw, 22vh));
+  /* Bottom anchor for copy: clear of the crowd, plus the engine's copy drift
+     (up to 2vh down at a window's start), plus air. */
+  --copy-low: calc(var(--crowd-h) + 2vh + 1rem);
+  --fb-low: clamp(2.75rem, 11vh, 8rem);     /* fallback: no crowd there */
+  --copy-high: clamp(5rem, 13vh, 9rem);     /* top anchor, clear of the map */
+}
+
+body { font-weight: 400; letter-spacing: 0; }
+
+/* ------------------------------------------------------------ type ramp -- */
+.d {
+  font-family: var(--sc-font-display);
+  font-weight: 400;
+  text-transform: uppercase;
+  line-height: 0.88;
+  letter-spacing: 0.002em;
+  text-wrap: balance;
+  margin: 0;
+}
+.d--hero   { font-size: clamp(4.25rem, 1rem + 11.5vw, 12.5rem); }
+.d--xxl    { font-size: clamp(3.75rem, 1rem + 9.6vw, 10.5rem); }
+.d--xl     { font-size: clamp(3.1rem, 0.9rem + 7vw, 7.75rem); }
+.d--tour   { font-size: clamp(4.25rem, 0.6rem + 12.5vw, 13.5rem); }
+.d--played { font-size: clamp(2.6rem, 0.8rem + 5vw, 5.5rem); }
+
+.lede {
+  font-weight: 600;
+  font-size: clamp(1.05rem, 0.92rem + 0.45vw, 1.42rem);
+  line-height: 1.42;
+  letter-spacing: -0.006em;
+  color: var(--sc-ink);
+  max-width: 34ch;
+  text-wrap: pretty;
+  margin: var(--sc-4) 0 0;
+}
+.lede--loud {
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--sc-accent);
+  max-width: none;
+}
+
+/* ----------------------------------------------------------- the flight -- */
+#flight [data-sc-copy] { color: var(--sc-ink); }
+.sc-copy { max-width: min(48rem, 78vw); }
+.sc-copy--trail .lede { margin-left: auto; }
+
+/* The crowd: the signature move. A plane of silhouettes across the bottom of
+   the frame, between the stage (1) and the copy (20). crowd.js draws it and
+   moves the heads; the bursts are CSS. */
+.crowd {
+  position: fixed; inset: auto 0 0 0; height: var(--crowd-h);
+  z-index: 10; pointer-events: none;
+}
+/* House-light spill behind the first rows, so black heads read as heads. */
+.crowd::before {
+  content: ""; position: absolute; inset: -40% 0 0 0;
+  background: linear-gradient(to top,
+    color-mix(in oklab, var(--sc-accent) 4%, transparent) 0%,
+    color-mix(in oklab, var(--sc-accent) 13%, transparent) 55%,
+    transparent 100%);
+}
+.crowd__room { position: relative; display: block; width: 100%; height: 100%; overflow: visible; }
+.crowd__fill { fill: #000; }
+.crowd__rim {
+  fill: none; stroke: url(#crowd-rim); stroke-width: 4px;   /* half of it shows: 2px */
+  vector-effect: non-scaling-stroke; stroke-linejoin: round;
+}
+.crowd__head { transform-box: fill-box; transform-origin: 50% 85%; will-change: transform; }
+.ha {
+  position: absolute; z-index: 1;
+  font-family: var(--sc-font-display); font-weight: 400;
+  font-size: calc(clamp(3.25rem, 1.4rem + 6vw, 8rem) * var(--ha-s, 1));
+  /* A hard canvas-black keyline, painted under the fill: lettering, not glow.
+     It keeps the yellow off a yellow skyline. */
+  -webkit-text-stroke: 0.14em var(--sc-canvas); paint-order: stroke fill;
+  line-height: 0.8; letter-spacing: 0.01em;
+  color: var(--sc-accent);
+  translate: -50% -45%;
+  rotate: var(--ha-rot, 0deg);
+  transform-origin: 50% 100%;
+  opacity: 0;
+  animation: ha 900ms var(--sc-ease-out) forwards;
+  will-change: transform, opacity;
+}
+@keyframes ha {
+  0%   { opacity: 0; transform: scale(0.95); }
+  14%  { opacity: 1; transform: scale(1.18); }
+  32%  { opacity: 1; transform: scale(1); }
+  70%  { opacity: 1; transform: scale(1.04); }
+  100% { opacity: 0; transform: scale(1.1); }
+}
+
+/* Display type over the flight gets a hard canvas keyline under its fill, the
+   same lettering as the crowd's HA: invisible on the dark ground, and the thing
+   that holds a glyph's edge where it crosses lit brick, a neon line, or (the
+   yellow city slams) a disc in its own colour. Half the stroke shows. */
+#flight .d, #flight .city__name {
+  -webkit-text-stroke: 0.08em var(--sc-canvas); paint-order: stroke fill;
+}
+
+/* Scrims: one per anchor, faded by site.js to the copy using it. They protect
+   copy, and copy sits above the crowd, so they thin out over it. */
+.scrim {
+  opacity: 0; will-change: opacity;
+  -webkit-mask-image: linear-gradient(to top, transparent 0, transparent var(--crowd-h), #000 var(--copy-low));
+  mask-image: linear-gradient(to top, transparent 0, transparent var(--crowd-h), #000 var(--copy-low));
+}
+.scrim--lead {
+  background: radial-gradient(120% 95% at 0% 100%,
+    color-mix(in oklab, var(--sc-canvas) 92%, transparent) 0%,
+    color-mix(in oklab, var(--sc-canvas) 70%, transparent) 34%,
+    color-mix(in oklab, var(--sc-canvas) 22%, transparent) 58%,
+    transparent 74%);
+}
+.scrim--trail {
+  background: radial-gradient(120% 95% at 100% 100%,
+    color-mix(in oklab, var(--sc-canvas) 92%, transparent) 0%,
+    color-mix(in oklab, var(--sc-canvas) 70%, transparent) 34%,
+    color-mix(in oklab, var(--sc-canvas) 22%, transparent) 58%,
+    transparent 74%);
+}
+.scrim--top {
+  background: linear-gradient(to bottom,
+    color-mix(in oklab, var(--sc-canvas) 90%, transparent) 0%,
+    color-mix(in oklab, var(--sc-canvas) 72%, transparent) 26%,
+    color-mix(in oklab, var(--sc-canvas) 24%, transparent) 46%,
+    transparent 60%);
+}
+.scrim--band {
+  background: linear-gradient(to top,
+    color-mix(in oklab, var(--sc-canvas) 94%, transparent) 0%,
+    color-mix(in oklab, var(--sc-canvas) 76%, transparent) 26%,
+    color-mix(in oklab, var(--sc-canvas) 26%, transparent) 46%,
+    transparent 60%);
+}
+
+/* Anchors. The engine's lead/trail sit bottom-left/right; these add the rest. */
+.sc-copy--lead, .sc-copy--trail { bottom: var(--copy-low); }
+.w-hero { max-width: min(80rem, 88vw); }
+.w-hero .lede { max-width: 30ch; }
+.w-barefoot { bottom: auto; top: var(--copy-high); max-width: min(60rem, 70vw); }
+
+.pull { margin: 0; }
+.pull p {
+  font-family: var(--sc-font-display);
+  text-transform: uppercase;
+  font-size: clamp(2.5rem, 0.8rem + 5.2vw, 6rem);
+  line-height: 0.92;
+  text-wrap: balance;
+  margin: 0;
+}
+
+/* Florida, second beat: the photo leads, the story trails. */
+.w-mic {
+  inset-inline: var(--sc-gutter); bottom: var(--copy-low); max-width: none;
+  display: grid; grid-template-columns: auto minmax(0, 1fr);
+  align-items: end; gap: var(--sc-6);
+}
+.w-mic .mic { justify-self: end; text-align: right; }
+.w-mic .lede { margin: 0 0 0 auto; max-width: 36ch; }
+.crown, .tour-poster {
+  margin: 0;
+  width: clamp(8.5rem, 4rem + 13vw, 16rem);
+  aspect-ratio: 4 / 5;
+  border-radius: var(--sc-r);
+  background: var(--sc-surface);
+  box-shadow: var(--sc-e3), var(--sc-edge);
+  overflow: hidden;
+  rotate: -3deg;
+}
+.crown img, .tour-poster img {
+  width: 100%; height: 100%; object-fit: cover;
+  /* A photo that has not arrived shows its alt quietly, inside the frame. */
+  color: var(--sc-ink-soft); font-size: var(--sc-t-xs); line-height: 1.3;
+}
+.clips:empty { display: none; }
+.w-mic .clips { margin-top: var(--sc-5); }
+
+/* ------------------------------------------------------ clips + lightbox -- */
+.clips { display: flex; justify-content: flex-end; gap: var(--sc-3); }
+.clip {
+  --hue: var(--sc-accent);
+  position: relative; flex: 0 0 auto;
+  width: clamp(4.4rem, 3.2rem + 2.6vw, 6.25rem); aspect-ratio: 9 / 16;
+  display: grid; grid-template-rows: auto 1fr auto; justify-items: center; align-items: center;
+  padding: var(--sc-3) var(--sc-2) var(--sc-2);
+  border: 0; border-radius: 0.95rem; cursor: pointer; overflow: hidden;
+  background:
+    radial-gradient(120% 60% at 50% 0%, color-mix(in oklab, var(--hue) 34%, transparent), transparent 70%),
+    var(--sc-surface);
+  box-shadow: var(--sc-e3), var(--sc-edge);
+  color: var(--sc-ink);
+  font-family: var(--sc-font-text);
+  rotate: var(--tilt, 0deg);
+  transition: transform 180ms var(--sc-ease-out), opacity 160ms var(--sc-ease-out);
+}
+.clip--youtube { --hue: var(--cm-red); }
+.clip--tiktok { --hue: var(--cm-green); }
+.clip--instagram { --hue: var(--sc-accent); }
+.clip__glyph { width: 1.7rem; height: 1.7rem; color: var(--hue); display: block; }
+.clip__glyph svg { width: 100%; height: 100%; display: block; }
+.clip__play {
+  width: 2.1rem; height: 2.1rem; border-radius: 50%;
+  background: var(--hue); display: grid; place-items: center;
+}
+.clip__play::before {
+  content: ""; margin-left: 3px;
+  border-style: solid; border-width: 0.4rem 0 0.4rem 0.65rem;
+  border-color: transparent transparent transparent var(--sc-accent-ink);
+}
+.clip__label {
+  font-size: 0.6875rem; font-weight: 700; line-height: 1.15; text-align: center;
+  letter-spacing: 0.01em; text-wrap: balance; min-height: 2.3em; display: flex; align-items: flex-end;
+}
+.clip:active { transform: scale(0.96); }
+.clip:focus-visible, .lightbox button:focus-visible, .lightbox a:focus-visible {
+  outline: 3px solid var(--sc-accent); outline-offset: 3px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .clip:hover { transform: translateY(-6px) scale(1.04); }
+  .clip:active { transform: scale(0.96); }
+}
+
+.lightbox {
+  position: fixed; inset: 0; z-index: calc(var(--sc-z-chrome, 50) + 100);
+  width: 100vw; height: 100dvh; max-width: none; max-height: none;
+  margin: 0; padding: 0; border: 0;
+  background: color-mix(in oklab, var(--sc-canvas) 90%, transparent);
+  color: var(--sc-ink); overscroll-behavior: contain;
+}
+.lightbox[open] {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: var(--sc-4); animation: lb-in 220ms var(--sc-ease-out);
+}
+.lightbox::backdrop { background: transparent; }
+@keyframes lb-in { from { opacity: 0; } to { opacity: 1; } }
+.lightbox__frame {
+  --h: min(90vh, 90dvh);
+  border-radius: 1rem; overflow: hidden; background: var(--sc-surface);
+  box-shadow: var(--sc-e3), var(--sc-edge);
+}
+.lightbox[data-shape="portrait"] .lightbox__frame { height: calc(var(--h) - 4.5rem); width: min(calc((var(--h) - 4.5rem) * 9 / 16), 92vw); }
+.lightbox[data-shape="wide"] .lightbox__frame { width: min(92vw, calc((var(--h) - 4.5rem) * 16 / 9)); aspect-ratio: 16 / 9; }
+.lightbox iframe { display: block; width: 100%; height: 100%; border: 0; }
+.lightbox__bar { display: flex; align-items: center; gap: var(--sc-3); }
+.lightbox__out, .lightbox__close {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 2.75rem; border-radius: 999px; border: 0; cursor: pointer;
+  font: 800 0.85rem/1 var(--sc-font-text); letter-spacing: 0.05em; text-transform: uppercase; text-decoration: none;
+}
+.lightbox__out { padding: 0 var(--sc-5); background: var(--sc-accent); color: var(--sc-accent-ink); }
+.lightbox__close { width: 2.75rem; background: var(--sc-surface); color: var(--sc-ink); box-shadow: var(--sc-edge); }
+.lightbox__close svg { width: 1.2rem; height: 1.2rem; }
+html.lightbox-open { overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .lightbox[open] { animation: none; } .clip { transition: none; } }
+
+/* Europe 2026: title slams across the top, cities across the bottom. */
+.w-tour {
+  inset-inline: var(--sc-gutter); top: var(--copy-high); bottom: auto;
+  max-width: none; text-align: center;
+}
+.w-tour .lede { margin-top: var(--sc-3); }
+.w-city { inset-inline: var(--sc-gutter); bottom: var(--copy-low); max-width: none; }
+.city { margin: 0; }
+.slam { transform-origin: 0 100%; will-change: transform; }
+.city__name {
+  display: block;
+  font-family: var(--sc-font-display);
+  text-transform: uppercase;
+  font-size: clamp(4.5rem, 1rem + 13vw, 14.5rem);
+  line-height: 0.84;
+  color: var(--sc-accent);
+}
+.city__sep { display: none; }
+.city__venue {
+  display: block; margin-top: var(--sc-3);
+  font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em;
+  font-size: clamp(0.95rem, 0.8rem + 0.5vw, 1.3rem);
+}
+.w-played { display: flex; flex-direction: column; align-items: flex-end; gap: var(--sc-5); }
+.w-played .tour-poster { rotate: 4deg; width: clamp(7rem, 3rem + 9vw, 11rem); }
+
+/* The peak: the quote over the globe, the numbers under it. */
+.w-peak {
+  inset-inline: var(--sc-gutter); top: var(--copy-high); bottom: auto;
+  max-width: none; text-align: center;
+}
+.w-peak { top: clamp(2.5rem, 6vh, 4rem); }
+.peak { margin: 0; }
+.peak p {
+  font-family: var(--sc-font-display);
+  text-transform: uppercase;
+  font-size: clamp(3rem, 0.6rem + 5.6vw, 6.5rem);
+  line-height: 0.88;
+  text-wrap: balance;
+  margin: 0 auto;
+  max-width: 17ch;
+}
+.peak footer {
+  margin-top: var(--sc-3);
+  font-weight: 600; text-transform: uppercase; letter-spacing: 0.14em;
+  font-size: var(--sc-t-sm); color: var(--sc-ink-soft);
+}
+.w-stats { inset-inline: var(--sc-gutter); bottom: var(--copy-low); max-width: none; text-align: center; }
+.stats {
+  margin: 0;
+  font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em;
+  font-size: clamp(1.05rem, 0.85rem + 0.8vw, 1.6rem);
+  font-variant-numeric: tabular-nums;
+}
+.stats__dot { color: var(--sc-accent); padding-inline: 0.5em; }
+
+/* The landing. */
+.follow { list-style: none; margin: var(--sc-6) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sc-3); }
+.btn {
+  display: inline-flex; align-items: center; min-height: 3rem;
+  padding: 0 var(--sc-5);
+  border-radius: var(--sc-r);
+  background: var(--sc-surface);
+  box-shadow: var(--sc-e2), var(--sc-edge);
+  color: var(--sc-ink);
+  font-weight: 800; font-size: 0.95rem; letter-spacing: 0.05em; text-transform: uppercase;
+  text-decoration: none; white-space: nowrap;
+  transition: background-color 160ms var(--sc-ease-out), color 160ms var(--sc-ease-out), transform 120ms var(--sc-ease-out);
+}
+.btn:active { transform: translateY(1px) scale(0.97); }
+.btn:focus-visible { background: var(--sc-accent); color: var(--sc-accent-ink); }
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover { background: var(--sc-accent); color: var(--sc-accent-ink); }
+}
+.small {
+  margin: var(--sc-6) 0 0;
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sc-3) var(--sc-6);
+  font-size: var(--sc-t-sm);
+}
+.press {
+  font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em;
+  text-decoration-color: var(--sc-accent); text-decoration-thickness: 2px;
+}
+@media (hover: hover) and (pointer: fine) { .press:hover { color: var(--sc-accent); } }
+.copyright { color: var(--sc-ink-soft); }
+
+/* -------------------------------------------------------- the route map -- */
+.map {
+  position: fixed; z-index: var(--sc-z-chrome);
+  right: clamp(0.75rem, 1.6vw, 1.75rem); top: clamp(0.75rem, 2vh, 1.5rem);
+  padding: var(--sc-2);
+  border-radius: var(--sc-r);
+  background: color-mix(in oklab, var(--sc-canvas) 62%, transparent);
+}
+.map ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.map button {
+  display: flex; align-items: center; justify-content: flex-end; gap: var(--sc-3);
+  width: 100%; min-height: 2rem; padding: 0 var(--sc-2);
+  border: 0; border-radius: var(--sc-r); background: none; cursor: pointer;
+  color: color-mix(in oklab, var(--sc-ink) 72%, var(--sc-canvas));
+  font-size: 0.72rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+  transition: color 160ms var(--sc-ease-out);
+}
+.map button::after {
+  content: ""; width: 0.9rem; height: 2px; background: currentColor;
+  transform-origin: 100% 50%;
+  transition: transform 160ms var(--sc-ease-out);
+}
+.map button[aria-current="true"] { color: var(--sc-accent); }
+.map button[aria-current="true"]::after { transform: scaleX(2.2); }
+@media (hover: hover) and (pointer: fine) { .map button:hover { color: var(--sc-ink); } }
+
+/* ---------------------------------------------------- the social row -- */
+/* Four accounts, always on screen: top left on desktop, mirroring the map. */
+.socials {
+  position: fixed; z-index: var(--sc-z-chrome);
+  left: clamp(0.75rem, 1.6vw, 1.75rem); top: clamp(0.75rem, 2vh, 1.5rem);
+  padding: var(--sc-1, 0.25rem);
+  border-radius: var(--sc-r);
+  background: color-mix(in oklab, var(--sc-canvas) 62%, transparent);
+}
+.socials ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 2px; }
+.socials a {
+  display: grid; place-items: center;
+  width: 2.75rem; height: 2.75rem; border-radius: var(--sc-r);
+  color: var(--sc-ink);
+  transition: color 160ms var(--sc-ease-out), transform 160ms var(--sc-ease-out);
+}
+.socials svg { width: 1.25rem; height: 1.25rem; display: block; }
+.socials a:active { transform: scale(0.94); }
+.socials a:focus-visible { outline: 2px solid var(--sc-accent); outline-offset: 0; color: var(--sc-accent); }
+@media (hover: hover) and (pointer: fine) { .socials a:hover { color: var(--sc-accent); } }
+
+/* ---------------------------------------------------------------- phone -- */
+@media (max-width: 860px) {
+  :root { --crowd-h: 11vh; --copy-low: calc(var(--crowd-h) + 2vh + 0.75rem); --fb-low: clamp(2.5rem, 9svh, 5rem); --copy-high: calc(env(safe-area-inset-top) + 8.25rem); }
+  /* Both corner anchors span the width here, so their scrims become bands. */
+  .scrim--lead, .scrim--trail {
+    background: linear-gradient(to top,
+      color-mix(in oklab, var(--sc-canvas) 94%, transparent) 0%,
+      color-mix(in oklab, var(--sc-canvas) 78%, transparent) 30%,
+      color-mix(in oklab, var(--sc-canvas) 30%, transparent) 52%,
+      transparent 66%);
+  }
+  .sc-copy--trail .lede { margin-left: 0; }
+  .w-barefoot { max-width: none; }
+  .w-peak { top: var(--copy-high); }
+  .w-mic { grid-template-columns: 1fr; gap: var(--sc-5); }
+  .w-mic .mic { justify-self: start; text-align: left; }
+  .w-mic .lede { margin: 0; }
+  .crown { width: clamp(7rem, 30vw, 9rem); }
+  .clips { justify-content: flex-start; gap: var(--sc-2); }
+  .clip { flex: 1 1 0; min-width: 0; width: auto; max-width: 5.5rem; padding-inline: 0.2rem; }
+  .clip__label { font-size: 0.65rem; font-weight: 600; letter-spacing: 0; }
+  .clip__glyph { width: 1.4rem; height: 1.4rem; }
+  .clip__play { width: 1.7rem; height: 1.7rem; }
+  .w-played { align-items: flex-start; }
+  .w-played .tour-poster { width: 6.5rem; }
+
+  /* The map becomes a route bar across the top, each leg as long as its share
+     of the flight, with only the current waypoint named. */
+  .map {
+    inset: calc(env(safe-area-inset-top) + 0.75rem) var(--sc-gutter) auto var(--sc-gutter);
+    translate: none; padding: 0; background: none;
+  }
+  .map ol { display: flex; gap: 4px; }
+  .map li { flex: var(--w, 1) 1 0; position: relative; }
+  .map li:nth-child(1) { --w: 0.9; } .map li:nth-child(2) { --w: 1; }
+  .map li:nth-child(3) { --w: 1.2; } .map li:nth-child(4) { --w: 1.3; }
+  .map li:nth-child(5) { --w: 1.1; } .map li:nth-child(6) { --w: 1.9; }
+  .map li:nth-child(7) { --w: 1; }
+  .map button { min-height: 2.75rem; padding: 0; align-items: flex-start; justify-content: flex-start; }
+  .map button::after {
+    content: ""; position: absolute; inset: 0 0 auto 0; width: auto; height: 3px;
+    border-radius: 2px; transform: none; background: color-mix(in oklab, var(--sc-ink) 45%, transparent);
+  }
+  .map button[aria-current="true"]::after { transform: none; background: var(--sc-accent); }
+  .map button span {
+    position: absolute; top: 0.7rem; left: 0; white-space: nowrap;
+    opacity: 0; pointer-events: none;
+    text-shadow: 0 1px 6px var(--sc-canvas);
+  }
+  .map button[aria-current="true"] span { opacity: 1; }
+  .map li:nth-child(n+5) button span { left: auto; right: 0; }
+
+  /* The social row sits under the route bar, on the right, clear of the
+     waypoint label's line. */
+  .socials {
+    left: auto; right: var(--sc-gutter);
+    top: calc(env(safe-area-inset-top) + 3.5rem);
+    padding: 2px;
+  }
+}
+
+/* ------------------------------------------------- short landscape -- */
+/* A rotated phone is ~390px tall: the Florida photo would push the stage
+   years off the top, so the photo stays in the fallback and the clips become
+   a compact row of chips. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .w-mic .crown { display: none; }
+  .w-mic { grid-template-columns: 1fr; gap: 0; }
+  .w-mic .clips { margin-top: var(--sc-3); gap: var(--sc-2); }
+  .w-mic .clip {
+    aspect-ratio: auto; width: auto; max-width: none; flex: 0 0 auto;
+    min-height: 2.75rem; padding: 0 var(--sc-3);
+    grid-template-rows: none; grid-auto-flow: column; gap: var(--sc-2);
+    border-radius: 999px;
+  }
+  .w-mic .clip__play { display: none; }
+  .w-mic .clip__glyph { width: 1.2rem; height: 1.2rem; }
+  .w-mic .clip__label { min-height: 0; white-space: nowrap; }
+  /* The tour title is sized by the width; here the height is the limit. */
+  .w-tour .d--tour { font-size: 22vh; }
+}
+
+/* -------------------------------------------------------- before mount -- */
+/* The engine classes the flight's parts at mount, which runs after the first
+   paint. Until then lay them out exactly as it will, so nothing jumps when it
+   arrives (Lighthouse measured CLS 0.28 from the first leg's video). */
+html.js:not(.sc-ready) [data-sc-world] {
+  position: fixed; inset: 0; overflow: clip;
+  z-index: var(--sc-z-stage); background: var(--sc-canvas);
+}
+html.js:not(.sc-ready) [data-sc-segment] { position: absolute; inset: 0; opacity: 0; }
+html.js:not(.sc-ready) [data-sc-segment]:first-child { opacity: 1; }
+html.js:not(.sc-ready) [data-sc-segment] > :is(video, img) {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+}
+html.js:not(.sc-ready) [data-sc-segment] > video { opacity: 0; }
+html.js:not(.sc-ready) [data-sc-world-copy] {
+  position: fixed; inset: 0; z-index: var(--sc-z-copy); pointer-events: none;
+}
+
+/* ----------------------------------------------------------- fallback ---- */
+/* Shown with JS off or under reduced motion; the flight is hidden then. */
+#fallback { display: none; }
+html:not(.js) #flight { display: none; }
+html:not(.js) #fallback { display: block; }
+@media (prefers-reduced-motion: reduce) {
+  #flight { display: none; }
+  #fallback { display: block; }
+}
+
+.fb { position: relative; min-height: calc((var(--w) + 0.15) * 100svh); }
+.fb__bg { position: sticky; top: 0; display: block; height: 100svh; }
+.fb__bg img { width: 100%; height: 100%; object-fit: cover; }
+.fb__copy {
+  position: relative; margin-top: -100svh; min-height: 100svh;
+  display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start;
+  padding: var(--sc-section) var(--sc-gutter) var(--fb-low);
+  background: linear-gradient(to right,
+    color-mix(in oklab, var(--sc-canvas) 90%, transparent) 0%,
+    color-mix(in oklab, var(--sc-canvas) 66%, transparent) 42%,
+    transparent 72%);
+}
+.fb__copy > :is(h1, h2, .d) + * { margin-top: var(--sc-4); }
+.fb__copy > * + :is(h2, figure, ul, blockquote, .d--played) { margin-top: var(--sc-7); }
+.fb--trail .fb__copy {
+  align-items: flex-end; text-align: right;
+  background: linear-gradient(to left,
+    color-mix(in oklab, var(--sc-canvas) 90%, transparent) 0%,
+    color-mix(in oklab, var(--sc-canvas) 66%, transparent) 42%,
+    transparent 72%);
+}
+.fb--trail .lede { margin-left: auto; }
+.fb--peak .fb__copy {
+  align-items: center; text-align: center; justify-content: space-between;
+  padding-top: var(--copy-high);
+  background: linear-gradient(to bottom,
+    color-mix(in oklab, var(--sc-canvas) 86%, transparent) 0%,
+    transparent 40%, transparent 62%,
+    color-mix(in oklab, var(--sc-canvas) 86%, transparent) 100%);
+}
+.fb .pull p { max-width: 16ch; }
+.fb .crown, .fb .tour-poster { rotate: none; }
+.cities { list-style: none; margin: var(--sc-6) 0 0; padding: 0; display: grid; gap: var(--sc-3); }
+.cities .city__name { display: inline; font-size: clamp(2.4rem, 1rem + 4vw, 4.5rem); }
+.cities .city__venue { display: inline; margin: 0 0 0 var(--sc-3); }
+.clips-fallback { margin: var(--sc-6) 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--sc-3); }
+.clips-fallback a {
+  display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 var(--sc-4);
+  border-radius: var(--sc-r); background: var(--sc-surface); box-shadow: var(--sc-edge);
+  font-weight: 600; text-decoration: none;
+}
+@media (max-width: 860px) {
+  .fb__copy, .fb--trail .fb__copy {
+    align-items: flex-start; text-align: left;
+    background: linear-gradient(to top,
+      color-mix(in oklab, var(--sc-canvas) 94%, transparent) 0%,
+      color-mix(in oklab, var(--sc-canvas) 80%, transparent) 45%,
+      color-mix(in oklab, var(--sc-canvas) 30%, transparent) 70%,
+      transparent 85%);
+  }
+  .fb--trail .lede { margin-left: 0; }
+  .cities .city__venue { display: block; margin: var(--sc-1) 0 0; }
+}
+
+/* ===================================================== press kit (/press) ==
+   Class names are pk-* on purpose: .press already styles the fan page link.
+   A calm document page: same canvas, type and accents, no flight. */
+.pk { --pk-pad: clamp(1.25rem, 5vw, 5.5rem); }
+.pk a { text-underline-offset: 0.22em; }
+.pk-vh { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+.pk-top {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sc-3) var(--sc-6);
+  padding: var(--sc-5) var(--pk-pad);
+  border-top: 6px solid var(--cm-green);
+  box-shadow: inset 0 6px 0 -0px var(--cm-green);
+  position: relative;
+}
+.pk-top::before, .pk-top::after { content: ""; position: absolute; top: -6px; height: 6px; width: 33.34%; }
+.pk-top::before { left: 33.33%; background: var(--cm-red); }
+.pk-top::after { left: 66.66%; background: var(--sc-accent); }
+.pk-mark { font-family: var(--sc-font-display); font-size: 1.5rem; text-transform: uppercase; letter-spacing: 0.04em; text-decoration: none; line-height: 1; }
+.pk-top nav { display: flex; flex-wrap: wrap; gap: var(--sc-2) var(--sc-5); font-size: var(--sc-t-sm); font-weight: 600; }
+.pk-top nav a { color: var(--sc-ink-soft); text-decoration: none; padding: var(--sc-1) 0; }
+@media (hover: hover) and (pointer: fine) { .pk-top nav a:hover, .pk-mark:hover { color: var(--sc-accent); } }
+
+.pk-main { padding: 0 var(--pk-pad) var(--sc-9); max-width: 96rem; margin: 0 auto; }
+.pk-main > section { scroll-margin-top: var(--sc-5); }
+
+.pk-hero { padding: clamp(3rem, 8vw, 7rem) 0 clamp(2.5rem, 5vw, 4.5rem); }
+.pk-h1 { font-size: clamp(3.4rem, 0.8rem + 11vw, 10.5rem); }
+.pk-h1 span { color: var(--sc-accent); display: block; }
+.pk-pitch { font-size: clamp(1.15rem, 1rem + 0.8vw, 1.75rem); font-weight: 600; line-height: 1.35; max-width: 32ch; margin: var(--sc-6) 0 0; text-wrap: balance; }
+.pk-stats { display: flex; flex-wrap: wrap; gap: var(--sc-6) clamp(2rem, 6vw, 6rem); margin: clamp(2.5rem, 5vw, 4rem) 0 0; padding: var(--sc-5) 0 0; border-top: 1px solid color-mix(in oklab, var(--sc-ink) 22%, transparent); }
+.pk-stat { display: flex; flex-direction: column; gap: var(--sc-1); }
+.pk-num { text-transform: uppercase; font-family: var(--sc-font-display); font-size: clamp(3.2rem, 1.5rem + 6vw, 7rem); line-height: 0.95; color: var(--sc-ink); }
+.pk-stat:nth-child(2) .pk-num { color: var(--sc-accent); }
+.pk-cap { color: var(--sc-ink-soft); font-weight: 600; font-size: var(--sc-t-sm); letter-spacing: 0.06em; text-transform: uppercase; max-width: 14ch; }
+
+.pk-h2 { font-size: clamp(2.2rem, 1.2rem + 3.6vw, 4.5rem); margin: 0 0 var(--sc-6); }
+.pk-main > section + section { margin-top: clamp(4rem, 8vw, 8rem); }
+
+/* bios: short one is the loud card, long one reads as a column */
+.pk-bios { display: grid; gap: var(--sc-5) clamp(1.5rem, 4vw, 4rem); grid-template-columns: minmax(0, 1fr); }
+.pk-bios > .pk-h2 { grid-column: 1 / -1; margin-bottom: var(--sc-2); }
+.pk-bio { background: var(--sc-surface); border-radius: var(--sc-r); padding: clamp(1.25rem, 3vw, 2.25rem); box-shadow: var(--sc-e2), var(--sc-edge); border-left: 4px solid var(--cm-green); }
+.pk-bio--long { border-left-color: var(--sc-accent); }
+.pk-bio__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sc-4); margin-bottom: var(--sc-4); }
+.pk-bio h3 { margin: 0; font-family: var(--sc-font-display); font-weight: 400; text-transform: uppercase; letter-spacing: 0.04em; font-size: var(--sc-t-xl); line-height: 1; }
+.pk-bio__text { margin: 0; max-width: 62ch; font-size: clamp(1rem, 0.95rem + 0.25vw, 1.15rem); line-height: 1.65; color: var(--sc-ink); text-wrap: pretty; }
+.pk-copy {
+  appearance: none; cursor: pointer; min-height: 44px; min-width: 6.5rem; padding: 0 var(--sc-5);
+  background: transparent; color: var(--sc-ink); border: 2px solid var(--sc-ink); border-radius: var(--sc-r);
+  font-weight: 800; font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase;
+  transition: background-color 160ms var(--sc-ease-out), color 160ms var(--sc-ease-out), border-color 160ms var(--sc-ease-out), transform 120ms var(--sc-ease-out);
+}
+.pk-copy:active { transform: scale(0.97); }
+.pk-copy[data-state] { background: var(--cm-green); border-color: var(--cm-green); color: var(--sc-accent-ink); }
+.pk-copy[data-state="fail"] { background: var(--sc-accent); border-color: var(--sc-accent); }
+@media (hover: hover) and (pointer: fine) { .pk-copy:hover { background: var(--sc-accent); border-color: var(--sc-accent); color: var(--sc-accent-ink); } }
+@media (min-width: 62rem) {
+  .pk-bios { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; }
+  .pk-bio:first-of-type { position: sticky; top: var(--sc-5); }
+}
+
+/* europe: a ruled list, not a boxed grid */
+.pk-tablewrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.pk-table { width: 100%; border-collapse: collapse; min-width: 0; }
+.pk-table th { text-align: left; font-size: var(--sc-t-sm); letter-spacing: 0.08em; text-transform: uppercase; color: var(--sc-ink-soft); font-weight: 600; padding: 0 var(--sc-4) var(--sc-3) 0; border-bottom: 2px solid var(--sc-ink); }
+.pk-table td { padding: var(--sc-4) var(--sc-4) var(--sc-4) 0; border-bottom: 1px solid color-mix(in oklab, var(--sc-ink) 20%, transparent); vertical-align: baseline; font-weight: 600; }
+.pk-table td:nth-child(2) { font-family: var(--sc-font-display); font-weight: 400; text-transform: uppercase; font-size: clamp(1.4rem, 1rem + 1.6vw, 2.4rem); line-height: 1; letter-spacing: 0.02em; }
+.pk-table td:first-child { color: var(--sc-accent); white-space: nowrap; }
+.pk-table td:last-child { color: var(--sc-ink); }
+@media (max-width: 38rem) {
+  .pk-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .pk-table, .pk-table tbody { display: block; }
+  .pk-table tr { display: grid; grid-template-columns: 1fr; gap: 2px; padding: var(--sc-4) 0; border-bottom: 1px solid color-mix(in oklab, var(--sc-ink) 20%, transparent); }
+  .pk-table td { display: block; padding: 0; border: 0; }
+}
+
+/* photos */
+.pk-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 22rem)); gap: var(--sc-6); }
+.pk-card { display: flex; flex-direction: column; gap: var(--sc-3); }
+.pk-card:nth-child(2) { margin-top: var(--sc-7); }
+@media (max-width: 40rem) { .pk-card:nth-child(2) { margin-top: 0; } }
+.pk-card img { width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; background: var(--sc-surface); border-radius: var(--sc-r); box-shadow: var(--sc-e2); color: var(--sc-ink-soft); font-size: var(--sc-t-sm); }
+.pk-dl { align-self: flex-start; font-weight: 800; font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; text-decoration-color: var(--sc-accent); text-decoration-thickness: 2px; padding: var(--sc-2) 0; }
+@media (hover: hover) and (pointer: fine) { .pk-dl:hover { color: var(--sc-accent); } }
+
+/* clips: three big outbound rows */
+.pk-cliplist { list-style: none; margin: 0; padding: 0; border-top: 2px solid var(--sc-ink); }
+.pk-clip { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--sc-2) var(--sc-5); padding: var(--sc-5) 0; border-bottom: 1px solid color-mix(in oklab, var(--sc-ink) 20%, transparent); text-decoration: none; }
+.pk-clip__label { font-family: var(--sc-font-display); text-transform: uppercase; font-size: clamp(1.7rem, 1rem + 3vw, 3.4rem); line-height: 1; letter-spacing: 0.02em; }
+.pk-clip__on { font-weight: 800; font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--hue, var(--sc-accent)); }
+.pk-clip::after { content: none; }
+.pk-clip--youtube { --hue: #FF5A64; }
+.pk-clip--tiktok { --hue: #2BD99A; }
+.pk-clip--instagram { --hue: var(--sc-accent); }
+.pk-clip:focus-visible { outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) { .pk-clip:hover .pk-clip__label { color: var(--hue); } }
+
+.pk-contact { padding: clamp(2rem, 5vw, 4rem); background: var(--sc-accent); color: var(--sc-accent-ink); border-radius: var(--sc-r); }
+.pk-contact :focus-visible { outline-color: var(--sc-accent-ink); }
+.pk-contact .pk-h2 { margin-bottom: var(--sc-3); }
+.pk-contact p { margin: 0; font-weight: 600; font-size: clamp(1.1rem, 1rem + 0.6vw, 1.5rem); }
+
+.pk-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sc-3) var(--sc-6); padding: var(--sc-5) var(--pk-pad) var(--sc-7); font-size: var(--sc-t-sm); color: var(--sc-ink-soft); border-top: 1px solid color-mix(in oklab, var(--sc-ink) 14%, transparent); }
+.pk-foot a { font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--sc-ink); text-decoration-color: var(--sc-accent); text-decoration-thickness: 2px; }
